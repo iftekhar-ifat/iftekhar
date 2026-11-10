@@ -208,11 +208,17 @@ const lightModeIcons: Partial<Record<IconSlug, IconEntry>> = {
 type IconsProps = {
   item: IconSlug | string;
   size?: number;
+  label?: string;
 };
 
 export const SUPPORTED_ICON_SLUGS = Object.keys(curatedIcons) as IconSlug[];
 
-function renderIcon(icon: IconEntry, size: number, inverted: boolean) {
+function renderIcon(
+  icon: IconEntry,
+  size: number,
+  inverted: boolean,
+  label?: string,
+) {
   if (isSvglIcon(icon)) {
     const SvglComponent = icon;
     return (
@@ -236,13 +242,13 @@ function renderIcon(icon: IconEntry, size: number, inverted: boolean) {
       fill={inverted ? "currentColor" : `#${icon.hex}`}
       style={{ width: size, height: size }}
     >
-      <title>{icon.title}</title>
+      <title>{label ?? icon.title}</title>
       <path d={icon.path} />
     </svg>
   );
 }
 
-export default function TechIcons({ item, size = 16 }: IconsProps) {
+export default function TechIcons({ item, size = 16, label }: IconsProps) {
   const rawKey = String(item ?? "");
   const key = normalizeAlias(rawKey);
   const slug = (aliases[key] ?? key) as IconSlug;
@@ -258,14 +264,14 @@ export default function TechIcons({ item, size = 16 }: IconsProps) {
     return (
       <>
         <span className="contents dark:hidden">
-          {renderIcon(lightIcon, size, false)}
+          {renderIcon(lightIcon, size, false, label)}
         </span>
         <span className="hidden dark:contents">
-          {renderIcon(icon, size, false)}
+          {renderIcon(icon, size, false, label)}
         </span>
       </>
     );
   }
 
-  return renderIcon(icon, size, invertedIcons.includes(slug));
+  return renderIcon(icon, size, invertedIcons.includes(slug), label);
 }

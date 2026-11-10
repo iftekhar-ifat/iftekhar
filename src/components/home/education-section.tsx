@@ -30,7 +30,7 @@ const educationData: EducationData[] = [
     degree: "B.Sc. in Computer Science and Engineering",
     institution: "Leading University",
     logo: LeadingUniversityLogo,
-    date: "Jan. 2020 – Jan. 2024",
+    date: "Jan. 2020 – Apr. 2024",
     location: "Sylhet, Bangladesh",
     description: `Thesis on skin-cancer classification, published in **IEEE Access (Q1)**.`,
   },

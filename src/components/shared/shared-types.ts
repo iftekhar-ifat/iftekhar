@@ -11,6 +11,7 @@ export const A_STAR_ALIASES = [
   "ICML",
   "ICLR",
   "WACV",
+  "BMVC",
   "AAAI",
   "IJCAI",
 ];

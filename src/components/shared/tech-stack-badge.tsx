@@ -17,7 +17,7 @@ export default function TechStackBadge({
       variant="outline"
       className={cn("px-1 text-sm flex items-center gap-1", className)}
     >
-      <TechIcons item={icon} size={16} />
+      <TechIcons item={icon} size={16} label={title} />
       <span className="text-muted-foreground">{title}</span>
     </Badge>
   );

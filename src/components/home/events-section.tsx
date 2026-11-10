@@ -30,7 +30,7 @@ type EventData = {
 const eventData: EventData[] = [
   {
     id: 1,
-    date: "July, 2025",
+    date: "Dec, 2024",
     title: "LU-CP-Archive Released",
     description: `Released [LU-CP-Archive](https://lu-cp-archive.vercel.app), a platform for competitive programming at Leading University. The official website of **[LU ACM Community](https://www.facebook.com/profile.php?id=61572507621970)**.`,
   },

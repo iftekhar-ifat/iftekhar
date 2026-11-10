@@ -24,7 +24,7 @@ const experienceData: ExperienceData[] = [
     companyUrl: "https://intex-web.vercel.app/",
     employmentType: "Part-time",
     logo: "/assets/intex-logo.png",
-    date: "Jun. 2023 – Present",
+    date: "Sep. 2023 – Present",
     location: "Sylhet, Bangladesh",
     description: `- Developed full-stack web apps end-to-end (frontend + backend), including [Expert Tourism](https://www.experttourism.pt/) — a lab client project — and the [lab website](https://intex-web.vercel.app/).
 - Built and trained deep-learning models for medical imaging — published in **IEEE Access (Q1)** (skin-cancer classification) and **Scientific Reports (Q1)** (adversarial robustness of panoramic dental X-ray segmentation).
