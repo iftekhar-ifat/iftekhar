@@ -30,38 +30,12 @@ type SubmittedWork = {
 const submittedWorkData: SubmittedWork[] = [
   {
     id: 1,
-    title:
-      "Adversarial Vulnerability and Robustness of Deep Learning Models for Panoramic Dental X-ray Segmentation",
-    date: "June 04, 2026",
-    status: "ongoing",
-    statusTitle: "Accepted",
-    description: `Our research work on **Adversarial Vulnerability and Robustness of Deep Learning Models for Panoramic Dental X-ray Segmentation** has been accepted at **Scientific Reports** journal`,
-  },
-  {
-    id: 2,
-    date: "May 25, 2026",
     status: "hold",
     statusTitle: "Submitted",
-    title: "Paper Submitted",
-    description: `Submitted our work **Do LLM Agents Respect Therapeutic Boundaries? Evaluating Cross-System Drug Substitution Hallucination** to _EMNLP_`,
-  },
-  {
-    id: 3,
-    date: "November, 2025",
-    status: "ongoing",
-    statusTitle: "Accepted",
+    date: "Oct 10, 2026",
     title:
-      "Multi-Strategy Optimization of U-Net Variants for Orthopantomogram Segmentation",
-    description: `Our paper titled **Multi-Strategy Optimization of U-Net Variants for Orthopantomogram Segmentation** has been accepted at the 4th IEEE Conference on Biomedical Engineering, Computer and Information Technology for Health 2025 (IEEE BECITHCON 2025)`,
-  },
-  {
-    id: 4,
-    date: "2025",
-    status: "hold",
-    statusTitle: "Ongoing",
-    title:
-      "National Cybersecurity Authority (NCA) Cybersecurity Research & Innovation Pioneers Grant",
-    description: `Awarded the prestigious **NCA Cybersecurity Research & Innovation Pioneers Grant** by the National Cybersecurity Authority of the Kingdom of Saudi Arabia for the research proposal "Privacy-Preserving Federated Learning Platform for the Healthcare Domain".`,
+      "DAMP: Distribution-Aware Meta-Adaptive Prototype Calibration for Few-Shot Skin Lesion Classification",
+    description: `Submitted our work **DAMP: Distribution-Aware Meta-Adaptive Prototype Calibration for Few-Shot Skin Lesion Classification** to _IEEE Transactions on Medical Imaging_`,
   },
 ];
 

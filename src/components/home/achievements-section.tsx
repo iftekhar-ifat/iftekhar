@@ -18,6 +18,14 @@ type AchievementData = {
 
 const achievementData: AchievementData[] = [
   {
+    id: 4,
+    date: "Nov, 2026",
+    title: "TiK x Netlight Hackathon — Winner",
+    issuer: "Netlight & Tietokilta",
+    logo: "/assets/netlight-logo.jpg",
+    description: `Won **first place** at a [hackathon](https://lnkd.in/p/dHHxhtFN) hosted by **Netlight** and organised by **Tietokilta**, solving a real client case as consultants in an evening. Our team proposed replacing on-site inspections of a bank's loan-collateral cars with digital inspections — we came up with the solution idea and built the cost model.`,
+  },
+  {
     id: 1,
     date: "May, 2025",
     title: "NCA Cybersecurity Research & Innovation Pioneers Grant",
@@ -49,7 +57,7 @@ export default function AchievementsSection() {
       <div className="flex items-center mb-4">
         <div className="font-semibold">Honors and Awards:</div>
       </div>
-      <ExpandableWrapper maxHeight={400}>
+      <ExpandableWrapper maxHeight={600}>
         <div className="space-y-6">
           {achievementData.map((item) => (
             <div key={item.id} className="flex gap-3">
