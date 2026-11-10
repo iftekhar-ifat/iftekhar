@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Link, Play } from "lucide-react";
 import TechIcons from "@/components/shared/tech-icons";
 import RemoteMDX from "@/components/shared/remote-mdx";
+import ProjectThumbnail from "../_components/project-thumbnail";
 
 const BASE_URL = process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000";
 
@@ -74,32 +75,30 @@ export default async function ProjectPage({
   return (
     <MaxWidthWrapper>
       <div className="my-6 md:my-10">
-        <div className="relative w-full h-auto border rounded-xl">
-          <Image
-            src={thumbnailImage}
-            alt="Project thumbnail"
-            width={1200}
-            height={630}
-            className="w-full h-auto rounded-xl object-contain"
-          />
-        </div>
+        <ProjectThumbnail
+          thumbnail={thumbnailImage}
+          title={metadata.title}
+          demoUrl={metadata.links.find((link) => link.type === "demo")?.url}
+        />
         <div className="flex justify-between items-center">
           <h1 className="scroll-m-20 my-4 text-3xl font-extrabold tracking-tight text-balance">
             {metadata.title}
           </h1>
           <div className="flex gap-2">
-            {metadata.links.map((link, index) => (
-              <Button
-                key={`${link.type}-${index}`}
-                variant="outline"
-                size="icon"
-                asChild
-              >
-                <a href={link.url} target="_blank" rel="noopener">
-                  {linksIconMap[link.type]}
-                </a>
-              </Button>
-            ))}
+            {metadata.links
+              .filter((link) => link.type !== "demo")
+              .map((link, index) => (
+                <Button
+                  key={`${link.type}-${index}`}
+                  variant="outline"
+                  size="icon"
+                  asChild
+                >
+                  <a href={link.url} target="_blank" rel="noopener">
+                    {linksIconMap[link.type]}
+                  </a>
+                </Button>
+              ))}
           </div>
         </div>
 

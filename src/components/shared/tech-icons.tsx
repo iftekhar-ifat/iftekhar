@@ -37,6 +37,9 @@ import {
   siElectronbuilder,
   siElectron,
   siNasa,
+  siStripe,
+  siPaddle,
+  siSupabase,
 } from "simple-icons";
 
 import {
@@ -110,6 +113,9 @@ const curatedIcons: Record<string, IconEntry> = {
   aws: AmazonWebServicesDark,
   ibm: IBM,
   nasa: siNasa,
+  stripe: siStripe,
+  paddle: siPaddle,
+  supabase: siSupabase,
 } as const;
 
 export type IconSlug = keyof typeof curatedIcons;
@@ -159,6 +165,9 @@ const aliasGroups: Record<string, string[]> = {
   ibm: ["ibm"],
   nasa: ["nasa"],
   aws: ["aws"],
+  stripe: ["stripe"],
+  paddle: ["paddle"],
+  supabase: ["supabase"],
 };
 
 function normalizeAlias(input: string) {

@@ -44,7 +44,7 @@ export default async function FeaturedProjectsCard() {
                   target="_blank"
                   rel="noopener noreferrer"
                 >
-                  <Play className="h-4 w-4" />
+                  <Play className="h-4 w-4 fill-red-500 text-red-500" />
                   Demo
                 </a>
               </Button>
