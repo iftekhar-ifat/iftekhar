@@ -23,7 +23,7 @@ const achievementData: AchievementData[] = [
     title: "TiK x Netlight Hackathon — Winner",
     issuer: "Netlight & Tietokilta",
     logo: "/assets/netlight-logo.jpg",
-    description: `Won **first place** at a [hackathon](https://lnkd.in/p/dHHxhtFN) hosted by **Netlight** and organised by **Tietokilta**, solving a real client case as consultants in an evening. Our team proposed replacing on-site inspections of a bank's loan-collateral cars with digital inspections — we came up with the solution idea and built the cost model.`,
+    description: `Won **first place** at a [hackathon](https://lnkd.in/p/dHHxhtFN) hosted by **Netlight** and organised by **Tietokilta**, solving a real client case. Our team developed a digital inspection system to replace on-site inspections of bank-financed vehicles, where we conceptualized the solution and developed the cost model to evaluate its feasibility.`,
   },
   {
     id: 1,
