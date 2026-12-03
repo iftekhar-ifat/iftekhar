@@ -19,26 +19,27 @@ type ExperienceData = {
 const experienceData: ExperienceData[] = [
   {
     id: 1,
-    role: "Researcher & AI Engineer",
-    company: "Intex Research Lab",
-    companyUrl: "https://www.linkedin.com/company/intex-lab/",
-    employmentType: "Part-time",
-    logo: "/assets/intex-logo.png",
-    date: "Sep. 2023 – Present",
-    location: "Sylhet, Bangladesh",
-    description: `- Developed full-stack web apps end-to-end (frontend + backend), including [Expert Tourism](https://www.experttourism.pt/) — a lab client project — and the [lab website](https://intex-web.vercel.app/).
-- Built and trained deep-learning models for medical imaging — published in **IEEE Access (Q1)** (skin-cancer classification) and **Scientific Reports (Q1)** (adversarial robustness of panoramic dental X-ray segmentation).
-- Secured the **NCA Cybersecurity Research & Innovation Pioneers Grant** for a privacy-preserving federated-learning healthcare project.`,
-  },
-  {
-    id: 2,
-    role: "Research Intern",
+    role: "Research Intern, Computer Vision (MIRA Wing)",
     company: "Center for Computational & Data Sciences (CCDS)",
     companyUrl: "https://ccds.ai/people/iftekhar-ahmed",
     logo: "/assets/ccds-logo.png",
     date: "Nov. 2025 – Sep. 2026",
     location: "Remote",
-    description: `- Researched **orthopantomogram (OPG) segmentation** with the MIRA Wing — published *Multi-Strategy Optimization of U-Net Variants for Orthopantomogram Segmentation* at **IEEE BECITHCON 2025**.`,
+    description: `- Built **[TFFM+](https://tffm-module.github.io/tffm-plus/)** as first author, a graph module that keeps segmented retinal arteries and veins connected, since measurements like vessel width and branching depend on unbroken vessels.
+- Cut broken-vessel errors by **32%** (Betti-0, 36.76 to 24.94) on **five unseen datasets without retraining**.
+- Benchmarked five segmentation models (U-Net, Attention U-Net, UNet++, SegNet, TransUNet) on panoramic dental X-rays with a shared preprocessing, augmentation and boundary-aware training pipeline, reaching **91.38% Dice**, published at [IEEE BECITHCON 2025](https://ieeexplore.ieee.org/document/11503995).`,
+  },
+  {
+    id: 2,
+    role: "AI Engineer & Researcher",
+    company: "Intex Research Lab",
+    companyUrl: "https://www.linkedin.com/company/intex-lab/",
+    logo: "/assets/intex-logo.png",
+    date: "May 2024 – Sep. 2026",
+    location: "Sylhet, Bangladesh",
+    description: `- Built PyTorch training and evaluation pipelines for medical image classification and segmentation, published in **[IEEE Access (Q1)](https://ieeexplore.ieee.org/document/10772229)** (skin cancer) and **[Scientific Reports (Q1)](https://www.nature.com/articles/s41598-026-57108-x)** (dental X-rays).
+- Wrote the proposal that won funding from Saudi Arabia's **National Cybersecurity Authority (NCA)** for a privacy-preserving federated learning platform for healthcare, and led the project.
+- Built full-stack web apps end to end, including [Expert Tourism](https://www.experttourism.pt/), working directly with the client.`,
   },
 ];
 
