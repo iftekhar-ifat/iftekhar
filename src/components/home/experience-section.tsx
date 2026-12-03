@@ -19,7 +19,7 @@ type ExperienceData = {
 const experienceData: ExperienceData[] = [
   {
     id: 1,
-    role: "Investigator",
+    role: "Researcher & AI Engineer",
     company: "Intex Research Lab",
     companyUrl: "https://www.linkedin.com/company/intex-lab/",
     employmentType: "Part-time",
@@ -81,7 +81,9 @@ export default function ExperienceSection() {
                     ) : (
                       item.company
                     )}
-                    {item.employmentType && <span> · {item.employmentType}</span>}
+                    {item.employmentType && (
+                      <span> · {item.employmentType}</span>
+                    )}
                   </div>
                 </div>
                 <div className="shrink-0 text-xs text-muted-foreground sm:text-right">
