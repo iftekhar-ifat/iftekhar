@@ -28,8 +28,7 @@ const experienceData: ExperienceData[] = [
     location: "Sylhet, Bangladesh",
     description: `- Developed full-stack web apps end-to-end (frontend + backend), including [Expert Tourism](https://www.experttourism.pt/) — a lab client project — and the [lab website](https://intex-web.vercel.app/).
 - Built and trained deep-learning models for medical imaging — published in **IEEE Access (Q1)** (skin-cancer classification) and **Scientific Reports (Q1)** (adversarial robustness of panoramic dental X-ray segmentation).
-- Secured the **NCA Cybersecurity Research & Innovation Pioneers Grant** for a privacy-preserving federated-learning healthcare project.
-- Promoted through **Undergraduate** and **Graduate Research Assistant** roles to **Investigator**.`,
+- Secured the **NCA Cybersecurity Research & Innovation Pioneers Grant** for a privacy-preserving federated-learning healthcare project.`,
   },
   {
     id: 2,
