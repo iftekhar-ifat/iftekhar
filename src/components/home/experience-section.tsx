@@ -21,7 +21,7 @@ const experienceData: ExperienceData[] = [
     id: 1,
     role: "Investigator",
     company: "Intex Research Lab",
-    companyUrl: "https://intex-web.vercel.app/",
+    companyUrl: "https://www.linkedin.com/company/intex-lab/",
     employmentType: "Part-time",
     logo: "/assets/intex-logo.png",
     date: "Sep. 2023 – Present",
