@@ -1,6 +1,8 @@
+import { Suspense } from "react";
 import MaxWidthWrapper from "@/components/max-width-wrapper";
 import { Separator } from "@/components/ui/separator";
 import ProjectCard from "./_components/project-card";
+import LoadingIndicator from "@/components/loading-indicator";
 
 export default function Projects() {
   return (
@@ -12,10 +14,9 @@ export default function Projects() {
       </div>
       <Separator />
       <div className="my-4">
-        <ProjectCard />
-      </div>
-      <div className="italic text-muted-foreground">
-        will be adding other previous projects soon...
+        <Suspense fallback={<LoadingIndicator />}>
+          <ProjectCard />
+        </Suspense>
       </div>
     </MaxWidthWrapper>
   );

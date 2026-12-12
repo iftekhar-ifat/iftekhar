@@ -13,6 +13,7 @@ export type BlogMetadata = {
   slug: string;
   thumbnail: string;
   featured?: boolean;
+  type?: string;
 };
 
 export type ProjectMetadata = {
@@ -52,7 +53,7 @@ export async function getAllBlogsMetadata(): Promise<BlogMetadata[] | null> {
   const folders = getBlogFolders(BLOG_ROOT);
 
   const blogs = await Promise.all(
-    folders.map(async (folderPath) => {
+    folders.map(async (folderPath): Promise<BlogMetadata | null> => {
       const indexMd = path.join(folderPath, "index.mdx");
       if (!fs.existsSync(indexMd)) return null;
 
@@ -68,6 +69,7 @@ export async function getAllBlogsMetadata(): Promise<BlogMetadata[] | null> {
         description: data.description,
         publishedAt: data.publishedAt,
         thumbnail: data.thumbnail,
+        type: data.type as string | undefined,
         slug,
       };
     }),

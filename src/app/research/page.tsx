@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import MaxWidthWrapper from "@/components/max-width-wrapper";
 import { Separator } from "@/components/ui/separator";
 import { getPublications } from "@/lib/mdx";
@@ -5,10 +6,14 @@ import RecentWorks from "./_components/recent-works";
 import { ArrowUpRight } from "lucide-react";
 import TechIcons from "@/components/shared/tech-icons";
 import SelectedPublications from "./_components/selected-publications";
+import LoadingIndicator from "@/components/loading-indicator";
 
-export default async function Research() {
+async function Publications() {
   const publications = await getPublications();
+  return <SelectedPublications publications={publications} />;
+}
 
+export default function Research() {
   return (
     <MaxWidthWrapper className="my-4 md:my-8">
       <div className="flex items-center pb-4">
@@ -32,7 +37,9 @@ export default async function Research() {
               Selected Publications
             </span>
           </div>
-          <SelectedPublications publications={publications} />
+          <Suspense fallback={<LoadingIndicator />}>
+            <Publications />
+          </Suspense>
         </div>
         <Separator />
         <div className="font-mono text-sm mt-2 w-fit justify-self-end transition-all duration-300 flex justify-end text-muted-foreground gap-2">

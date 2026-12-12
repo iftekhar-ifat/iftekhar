@@ -1,0 +1,458 @@
+---
+title: "The Building Blocks of a Transformer"
+description: "Attention is the heart of the Transformer, but it can't do the whole job alone. In this post, we go through the other building blocks one by one: positional encoding, multi-head attention, residual connections, layer normalization, and the feed-forward network, with small examples worked out by hand."
+publishedAt: "2026-12-12"
+thumbnail: "/content/blogs/the-building-blocks-of-a-transformer/data/thumbnail.png"
+isPublished: true
+featured: true
+type: "Transformers"
+---
+
+In the [previous post](https://iftekhar.eu/blogs/attention-mechanism-as-i-understand-it), we went through the attention mechanism step by step. We saw how a word like *Apple* looks at the words around it and decides whether it is a fruit or a company. Attention is the heart of the Transformer, but it can't do the whole job alone.
+
+In this post, we'll go through the other blocks that surround attention. For each one, we'll ask the same two questions: what problem does it solve, and how does it work?
+
+Here is the whole picture before we start:
+
+<div className="flex justify-center">
+  <Figure 
+    alt="Map of the transformer block" 
+    src="/content/blogs/the-building-blocks-of-a-transformer/data/transformer_block.png" 
+    width="500" 
+    height="606" 
+  />
+</div>
+
+Don't worry if the names don't mean anything yet. We'll go from bottom to top and explain them one by one:
+
+1. **Positional encoding** tells the model where each word is.
+2. **Multi-head attention** lets the model look at the sentence in several ways at once.
+3. **Add & Norm** keeps the information and the numbers healthy as we go deeper.
+4. **The feed-forward network** lets each word process what it has collected.
+
+We'll use one small sentence the whole way:
+
+> **"Goku defeated Frieza."**
+
+# Positional Encoding
+
+At the end of the attention post, we saw a big advantage over RNNs: every word can be processed at the same time. But this advantage comes with a problem.
+
+An RNN reads a sentence word by word, so it gets the order for free. Attention looks at all the words together, so by itself it has **no idea where each word is** in the sentence.
+
+Why does that matter? Look at these two sentences:
+
+> **"Goku defeated Frieza."**  
+> **"Frieza defeated Goku."**
+
+They have exactly the same words, but the meaning is completely opposite. In the first one Goku wins, and in the second one Frieza wins.
+
+Now think about what attention does with the word *defeated*. It compares the query of *defeated* with the keys of *Goku* and *Frieza*. These vectors are made from the words only, so they are the same in both sentences. The scores are the same, the weights are the same, and the new vector for *defeated* is the same too. The model can't tell who won.
+
+So the model needs to know not only _what_ each word is, but also _where_ it is. That is the job of **positional encoding**.
+
+If attention answers the question **"Which words should I look at?"**, positional encoding answers **"Where is each word located?"**
+
+## Adding the Position to the Word
+
+The idea is simple. We give each position its own vector, and we **add** it to the word embedding before attention starts:
+
+$$
+\mathbf{z}_{pos} = \mathbf{x}_{pos} + \mathbf{p}_{pos}
+$$
+
+Here,
+
+- $\mathbf{x}_{pos}$ is the embedding of the word at that position
+- $\mathbf{p}_{pos}$ is the vector for the position itself
+- $\mathbf{z}_{pos}$ is what goes into the transformer
+
+Both vectors have the same size, so we can add them number by number. The result carries two things at once: the **meaning of the word** and the **position of the word**.
+
+You might ask: why add? Why not just attach the position at the end of the word vector? We could, but then every vector gets bigger, and every layer after it needs more parameters. Adding keeps the size the same. It may look like the meaning and the position would get mixed up, but these vectors have hundreds of dimensions, so the model has enough room to learn to keep the two apart.
+
+## Where Do the Position Vectors Come From?
+
+The first idea that comes to mind is to use the position number directly: 0 for the first word, 1 for the second, 2 for the third, and so on. But in a text with 500 words, the last word would get the value 499. That is huge compared to the small numbers inside a word embedding, so the position would drown out the meaning.
+
+We could divide by the length of the sentence to keep everything between 0 and 1. But then the third word gets one value in a short sentence and a different value in a long one. "Third word" no longer means one fixed thing.
+
+So we need something that stays small, is different for every position, and doesn't depend on the length of the sentence. What kind of function keeps going forever but never leaves a small range? YES! **Sine and cosine**.
+
+This is exactly what the authors of *Attention Is All You Need* used:
+
+$$
+PE_{(pos,\,2i)} = \sin\left(\frac{pos}{10000^{2i/d_{model}}}\right)
+$$
+
+$$
+PE_{(pos,\,2i+1)} = \cos\left(\frac{pos}{10000^{2i/d_{model}}}\right)
+$$
+
+Here,
+
+- $pos$ is the position of the word in the sentence
+- $d_{model}$ is the size of the word vector
+- $i$ is the number of the pair. The dimensions are grouped in pairs, and each pair gets one sine and one cosine
+
+This looks scary at first, but it becomes simple once we calculate it by hand.
+
+## Calculating It by Hand
+
+Let's take a tiny word vector with $d_{model} = 4$. Four dimensions means two pairs:
+
+- **First pair ($i = 0$):** the divisor is $10000^{0/4} = 1$, so we get $\sin(pos)$ and $\cos(pos)$
+- **Second pair ($i = 1$):** the divisor is $10000^{2/4} = 100$, so we get $\sin(pos/100)$ and $\cos(pos/100)$
+
+Now we fill in the positions of our sentence:
+
+| Word | Position | $\sin(pos)$ | $\cos(pos)$ | $\sin(pos/100)$ | $\cos(pos/100)$ |
+|---|---|---|---|---|---|
+| Goku | 0 | 0.00 | 1.00 | 0.00 | 1.00 |
+| defeated | 1 | 0.84 | 0.54 | 0.01 | 1.00 |
+| Frieza | 2 | 0.91 | -0.42 | 0.02 | 1.00 |
+
+Each row is the position vector for that word. Look at the columns: the first two change a lot from one row to the next, while the last two barely move.
+
+It works like a clock. The second hand moves fast, the hour hand moves slowly, and together they tell you the exact time. Here, the fast pair separates words that are next to each other, and the slow pair helps with words that are far apart.
+
+Now let's add them to the words. Say the embedding of *Goku* is $[0.9,\ 0.2,\ 0.5,\ -0.3]$. In "Goku defeated Frieza", *Goku* is at position 0:
+
+$$
+[0.9,\ 0.2,\ 0.5,\ -0.3] + [0.00,\ 1.00,\ 0.00,\ 1.00] = [0.90,\ 1.20,\ 0.50,\ 0.70]
+$$
+
+In "Frieza defeated Goku", *Goku* is at position 2:
+
+$$
+[0.9,\ 0.2,\ 0.5,\ -0.3] + [0.91,\ -0.42,\ 0.02,\ 1.00] = [1.81,\ -0.22,\ 0.52,\ 0.70]
+$$
+
+Same word, two different vectors. Now when *defeated* looks at *Goku*, it can tell whether he came first or last, and the two sentences no longer look the same.
+
+![Word embedding plus positional encoding](/content/blogs/the-building-blocks-of-a-transformer/data/word_and_position.png)
+
+One small detail: in the paper, the word embeddings are also multiplied by $\sqrt{d_{model}}$ before the position is added. The paper doesn't say why, but a common explanation is that it makes the word values larger, so the position doesn't overpower the meaning.
+
+## Why Both Sine and Cosine?
+
+Sine alone would already give us small numbers. So why use them in pairs?
+
+Let's go back to the clock. Take one pair and treat its two numbers as a point on a circle, like the tip of a clock hand. Position 0 is where the hand starts. Every time we move one word forward, the hand turns by the same angle.
+
+Now here is the nice part. Moving 2 words forward always turns the hand by the same amount, whether we go from position 0 to 2 or from position 50 to 52. So "2 words later" looks the same everywhere in the sentence.
+
+This is useful because the model often cares less about "this word is at position 7" and more about "this word is right before me". The authors expected that this would make it easy for the model to learn such relative positions.
+
+![Moving two words forward turns the hand by the same angle](/content/blogs/the-building-blocks-of-a-transformer/data/positional_clock.png)
+
+We need both numbers because sine alone can't tell us where the hand is. Two different points on the circle can have the same sine value. With sine and cosine together, we know the exact point.
+
+If you like to see the math, it comes from two trigonometry rules. For the first pair, a move of $k$ steps gives us:
+
+$$
+\sin(pos + k) = \sin(pos)\cos(k) + \cos(pos)\sin(k)
+$$
+
+$$
+\cos(pos + k) = \cos(pos)\cos(k) - \sin(pos)\sin(k)
+$$
+
+For a fixed $k$, $\sin(k)$ and $\cos(k)$ are just fixed numbers. So going from $pos$ to $pos + k$ is always the same calculation, no matter where we start. The other pairs work the same way, only with a slower hand.
+
+## What Is Used Nowadays?
+
+Sine and cosine is not the only way to do this. Models like **BERT** and **GPT-2** use **learned positional embeddings**, where each position gets a trainable vector, just like a word does. It is simple, but the model has a fixed maximum length, because positions it never learned have no vector. Many recent models like **LLaMA** use **RoPE** (Rotary Position Embedding). Instead of adding a position vector at the start, RoPE rotates the query and key vectors inside attention, which is close to the clock idea we just saw. Another one is **ALiBi**, which lowers the attention score between two words the further apart they are. The methods are different, but the goal is the same: tell the model where each word is.
+
+# Multi-Head Attention
+
+Now the model knows what each word is and where it is. Next comes attention itself.
+
+In the previous post, I described multi-head attention very briefly: it runs multiple attention mechanisms at the same time. But why would we need more than one?
+
+## The Problem with One Attention
+
+Remember what attention gives us for each word: **one** set of weights, and from that, **one** weighted sum of the values.
+
+Now let's process the word *defeated* in "Goku defeated Frieza". There are at least two useful questions it can ask:
+
+- **Who** did it? → *Goku*
+- **Who** did it happen to? → *Frieza*
+
+Both answers matter, but we only have one set of weights to spend. Say the model gives half to each:
+
+`vector(defeated') = 0.5·vector(Goku) + 0.5·vector(Frieza)`
+
+Now the new vector is a blend of both, and it is hard to tell which one was the winner. If the model puts most of the weight on *Goku* instead, then most of the information about *Frieza* is lost.
+
+In a single sentence: one attention can only look at the sentence in one way at a time.
+
+## Several Heads at Once
+
+So what if we don't force one attention to do everything? Imagine three friends watching the fight between Goku and Frieza. One only watches who is attacking. One only watches who is getting hit. The third watches how the two fighters react to each other. Each one sees the same fight but notices something different, and together they can tell you the full story.
+
+That is **multi-head attention**. We run attention several times in parallel, and each run is called a **head**. Each head has its own weight matrices:
+
+$$
+\mathbf{W}_Q^{(i)}, \quad \mathbf{W}_K^{(i)}, \quad \mathbf{W}_V^{(i)}
+$$
+
+In the last post, we thought of a weight matrix as a lens that brings some features of a word into focus. Now every head gets its own set of lenses, so each one can ask its own question. For our sentence, it might look something like this:
+
+- **Head 1** connects the action with who did it: *defeated* → *Goku*
+- **Head 2** connects the action with its target: *defeated* → *Frieza*
+- **Head 3** connects the two characters: *Goku* ↔ *Frieza*
+
+![Three attention heads looking at the same sentence](/content/blogs/the-building-blocks-of-a-transformer/data/three_heads.png)
+
+If you have worked with CNNs, this should feel familiar. A CNN doesn't use one filter on an image. It uses many, where one may detect edges, another textures, and another corners. Here, the sentence is like the image, and each head is like one filter.
+
+But nobody tells a head what to look for. The roles above are only there to build intuition. Each head starts with random weights and finds its own role during training. When researchers looked inside BERT, they did find heads with clear jobs, like connecting a verb to its object or a pronoun to the word it refers to. Other heads were much harder to explain.
+
+## Bringing the Heads Together
+
+Now every word has several new vectors, one from each head. But the next layer expects a single vector per word. So we do two things:
+
+1. **Concatenate:** put the outputs of all the heads next to each other in one long vector.
+2. **Mix:** multiply that vector by one more learnable matrix, $\mathbf{W}_O$.
+
+$$
+\text{MultiHead} = \text{Concat}(\text{head}_1, \dots, \text{head}_h)\,\mathbf{W}_O
+$$
+
+Here, $h$ is the number of heads.
+
+You might ask: why do we need $\mathbf{W}_O$? Isn't putting them together enough?
+
+Think about the three friends again. After the fight, each one has their own notes. Concatenating is like stapling the notes together: everything is there, but nobody has connected "Goku attacked" with "Frieza got hit". $\mathbf{W}_O$ is the step where we read all the notes and write one story.
+
+## Following the Sizes
+
+Doesn't running attention 8 times make it 8 times more expensive? Not really, and we can see why by following the sizes. The original Transformer used word vectors of size 512 and 8 heads. Instead of giving each head the full 512, it gives each head a smaller space:
+
+$$
+d_k = \frac{512}{8} = 64
+$$
+
+Our sentence has 3 words, so this is what happens:
+
+| Step | Size |
+|---|---|
+| Input (3 words) | $3 \times 512$ |
+| $\mathbf{Q}$, $\mathbf{K}$, $\mathbf{V}$ in one head | $3 \times 64$ |
+| Scores $\mathbf{Q}\mathbf{K}^\top$ in one head | $3 \times 3$ (every word with every word) |
+| Output of one head | $3 \times 64$ |
+| All 8 heads next to each other | $3 \times 512$ |
+| After $\mathbf{W}_O$ | $3 \times 512$ |
+
+Two things to notice here:
+
+- **The cost stays about the same.** Eight small heads of size 64 cost about as much as one big head of size 512, but we get eight different views of the sentence.
+- **The size at the end is the same as at the start.** We go in with $3 \times 512$ and come out with $3 \times 512$. Keep this in mind, because it is what lets us stack blocks on top of each other.
+
+<div className="flex justify-center">
+  <Figure 
+    alt="Multi-head attention from input to output" 
+    src="/content/blogs/the-building-blocks-of-a-transformer/data/multi_head_attention.png" 
+    width="600" 
+    height="736" 
+  />
+</div>
+
+## What Is Used Nowadays?
+
+The number of heads has grown with the models. BERT-Base uses 12, and the largest GPT-3 uses 96. Many recent models also let several heads **share** the same keys and values, which saves a lot of memory when generating text. This is called **grouped-query attention**, and LLaMA 2 70B and LLaMA 3 use it. The main idea is still the same: several heads looking at the same sentence.
+
+# Add & Norm
+
+So far, a word knows its position and can look at the sentence in several ways. But a real transformer doesn't do this once. The original one stacks 6 of these blocks, and the largest GPT-3 stacks 96. When we go this deep, two problems appear:
+
+1. **Information fades.** Every block changes the word vectors, and after many blocks the original meaning can get lost. The training signal has the same problem on its way back.
+2. **The numbers get out of control.** After many layers, some vectors can become very large and others very small, and that makes training unstable.
+
+The transformer solves each problem with one small tool. The "Add" solves the first one, and the "Norm" solves the second.
+
+## Add: Residual Connections
+
+The idea is simple. Instead of replacing a word's vector with the output of attention, we **add** the output to the original vector:
+
+$$
+\text{output} = \mathbf{x} + \text{Attention}(\mathbf{x})
+$$
+
+Think of it like editing a document. Without the "Add", every block rewrites the whole document from memory, and after 6 rewrites nobody remembers the first version. With the "Add", every block keeps the document and only writes its changes on top.
+
+So for *Goku*, the original vector passes through untouched, and attention only adds what is new, like "he is the one who won".
+
+Does this problem sound familiar? In the last post, we saw that an RNN rewrites its memory at every step, so *Goku* slowly fades as the sentence gets longer. The same kind of fading can happen here, only from layer to layer instead of word to word. This connection protects against it.
+
+It also helps with training. When the gradient travels back through the network, the "$\mathbf{x} \, +$" part gives it a direct path to the earlier layers, so it is much less likely to vanish on the way. This idea came from **ResNet**, where it made it possible to train image models with more than a hundred layers.
+
+![Residual connection around multi-head attention](/content/blogs/the-building-blocks-of-a-transformer/data/residual_connection.png)
+
+## Norm: Layer Normalization
+
+Now the second problem. Suppose that after a few layers, the vector for *Goku* looks like this:
+
+$$
+[120,\ 140,\ 160,\ 180]
+$$
+
+and the vector for *defeated* looks like this:
+
+$$
+[0.1,\ 0.2,\ 0.1,\ 0.3]
+$$
+
+These are on completely different scales. And we have already seen what large numbers do inside attention: the dot products become huge, softmax gets too sharp, and the gradients become very small. That is the same problem we fixed with $\sqrt{d_k}$ in the last post, but this time it comes from the vectors themselves.
+
+**Layer normalization** fixes this. For each word, it takes the word's own vector and rescales it so that the average is 0 and the standard deviation is 1.
+
+We need three steps. First, the mean:
+
+$$
+\mu = \frac{1}{d}\sum_{i=1}^{d} x_i
+$$
+
+Then the variance, which tells us how spread out the numbers are:
+
+$$
+\sigma^2 = \frac{1}{d}\sum_{i=1}^{d}(x_i - \mu)^2
+$$
+
+And finally, we subtract the mean and divide by the standard deviation:
+
+$$
+\hat{x}_i = \frac{x_i - \mu}{\sqrt{\sigma^2 + \epsilon}}
+$$
+
+Here, $d$ is the size of the vector, and $\epsilon$ is a tiny number that is only there so we never divide by zero.
+
+Let's do it for *Goku*, $[120, 140, 160, 180]$:
+
+1. **Mean:** $(120 + 140 + 160 + 180) / 4 = 150$
+2. **Subtract the mean:** $[-30,\ -10,\ 10,\ 30]$
+3. **Variance:** $(900 + 100 + 100 + 900) / 4 = 500$, so the standard deviation is $\sqrt{500} \approx 22.36$
+4. **Divide:** $[-1.34,\ -0.45,\ 0.45,\ 1.34]$
+
+If we do the same for *defeated*, $[0.1, 0.2, 0.1, 0.3]$, we get about $[-0.90,\ 0.30,\ -0.90,\ 1.51]$.
+
+Before, the numbers in one vector were hundreds of times bigger than in the other. Now both are on the same scale. But notice what did not change: the **pattern**. In *Goku*, the numbers still go up from left to right. In *defeated*, the last number is still the largest. It is like turning down the volume of a song that is too loud: the song is the same, only easier to listen to.
+
+![Word vectors before and after layer normalization](/content/blogs/the-building-blocks-of-a-transformer/data/layer_normalization.png)
+
+There is one last step. Forcing every vector to have the same range can be too strict, so the model gets two learnable numbers for each dimension, a scale $\gamma$ and a shift $\beta$:
+
+$$
+y_i = \gamma_i \hat{x}_i + \beta_i
+$$
+
+If some dimension works better with a bigger range, the model can learn to give it one.
+
+## Putting Them Together
+
+Every time a word goes through attention, we first add the original vector back, and then normalize:
+
+$$
+\text{output} = \text{LayerNorm}(\mathbf{x} + \text{Attention}(\mathbf{x}))
+$$
+
+This is the "Add & Norm" box in the diagram. Soon we'll use the same thing one more time, around the feed-forward network.
+
+## Why Not Batch Normalization?
+
+If you have trained CNNs, you have probably used **batch normalization**. So why not use it here?
+
+The difference is which numbers we average over. Batch normalization takes one feature and averages it over all the examples in the batch. So the result for "Goku defeated Frieza" would depend on which other sentences happen to be in the same batch. Sentences also have different lengths, which makes these averages even less reliable. Layer normalization only looks at the word's own vector, so it doesn't care about the other sentences, their lengths, or the size of the batch.
+
+## What Is Used Nowadays?
+
+Two things have changed since the original paper. First, most modern models do the normalization **before** attention instead of after it. This is called **Pre-LN**, and it makes deep models easier to train. Second, many models like LLaMA use **RMSNorm**, a simpler version that skips subtracting the mean. It is a little faster and works about as well. The purpose is still the same.
+
+# Feed-Forward Network
+
+We have one block left, and it is the simplest one. After attention and Add & Norm, every word goes through a small neural network called the **feed-forward network**, or FFN for short.
+
+## Why Do We Need It?
+
+You might ask: attention already collected everything the word needs, so what is left to do?
+
+Look again at what attention does at the end. It takes the value vectors and calculates a weighted sum. So it is very good at **collecting** information from other words, but it doesn't do much with that information afterwards.
+
+Think of a detective working on a case. Attention is the part where he goes around and talks to every witness. But collecting statements doesn't solve the case. At some point, he has to sit down alone and think about what it all means. That is the feed-forward network.
+
+In a single sentence: **attention collects, the feed-forward network thinks.**
+
+This is also why the words don't look at each other here. The vector for *Goku*, the vector for *defeated*, and the vector for *Frieza* each go through the network **separately**. They all use the same weights, but no information moves between them.
+
+## How It Works
+
+The network is just two linear layers with **ReLU** in between:
+
+$$
+\text{FFN}(\mathbf{x}) = \text{ReLU}(\mathbf{x}\mathbf{W}_1 + \mathbf{b}_1)\,\mathbf{W}_2 + \mathbf{b}_2
+$$
+
+ReLU keeps the positive numbers and turns the negative ones into 0.
+
+In the original Transformer, the first layer makes the vector 4 times bigger, from 512 to 2048. The second layer brings it back to 512.
+
+![Each word goes through the same feed-forward network alone](/content/blogs/the-building-blocks-of-a-transformer/data/feed_forward_network.png)
+
+Let's try a tiny version by hand. Say the word vector has size 2, the middle layer has size 4, and we ignore the biases:
+
+$$
+\mathbf{x} = \begin{bmatrix} 1 & 2 \end{bmatrix}, \quad
+\mathbf{W}_1 = \begin{bmatrix} 1 & -1 & 0 & 2 \\ 0 & 1 & -1 & 1 \end{bmatrix}, \quad
+\mathbf{W}_2 = \begin{bmatrix} 1 & 0 \\ 0 & 1 \\ 1 & 1 \\ 0 & 0.5 \end{bmatrix}
+$$
+
+1. **Make it bigger:** $\mathbf{x}\mathbf{W}_1 = [1,\ 1,\ -2,\ 4]$
+2. **Apply ReLU:** $[1,\ 1,\ 0,\ 4]$
+3. **Bring it back:** $[1,\ 1,\ 0,\ 4]\,\mathbf{W}_2 = [1,\ 3]$
+
+Look at the third number in the middle. It was negative, so ReLU turned it off, and it added nothing to the result. With a different word vector, different numbers would be on and off.
+
+So we can think of each number in the middle as a small detector. It turns on when it sees a pattern it knows, and then it adds its own piece to the word. That is why the middle layer is so big: 2048 numbers means 2048 detectors.
+
+This also makes the FFN the heaviest part of the block. In the original Transformer, attention has about 1 million parameters per block, and the FFN has about 2 million. Researchers have also found signs that a lot of what a model knows, like the fact that Goku is a Saiyan, is stored here, although this is still being studied.
+
+After the FFN, we do Add & Norm one more time, exactly like before.
+
+## What Is Used Nowadays?
+
+The shape is still the same, but ReLU has mostly been replaced. BERT and GPT use **GELU**, a smoother version that doesn't cut off every negative number completely. LLaMA uses **SwiGLU**, which adds a gate that controls how much of each number passes through. Some large models like Mixtral go further and use a **mixture of experts**: instead of one feed-forward network, they have several, and each word is sent to only a few of them.
+
+# The Complete Block
+
+Alright, so let's put everything together and follow "Goku defeated Frieza" through one block:
+
+1. **Positional encoding:** each word gets its position, so the model knows that *Goku* comes first. This happens only once, before the first block.
+2. **Multi-head attention:** the words look at each other. *defeated* finds out who won and who lost.
+3. **Add & Norm:** we add the original vectors back and bring the numbers to the same scale.
+4. **Feed-forward network:** each word thinks about what it has collected.
+5. **Add & Norm:** the same step one more time.
+
+<div className="flex justify-center">
+  <Figure 
+    alt="The complete transformer block" 
+    src="/content/blogs/the-building-blocks-of-a-transformer/data/complete_block.png" 
+    width="600" 
+    height="803" 
+  />
+</div>
+
+And as formulas, steps 2 to 5 are just two lines:
+
+$$
+\begin{aligned}
+\mathbf{x}' &= \text{LayerNorm}(\mathbf{x} + \text{MultiHead}(\mathbf{x})) \\
+\text{output} &= \text{LayerNorm}(\mathbf{x}' + \text{FFN}(\mathbf{x}'))
+\end{aligned}
+$$
+
+Remember that the size at the end is the same as at the start? This is where it pays off. The output of one block can go straight into the next one, so we can stack as many as we want. The original Transformer stacks 6 of them, and with every block, the words understand their sentence a little better.
+
+But so far, our model can only **read** a sentence. The original Transformer was built for translation, so it also has to **write** one. For that, it needs two parts working together: an **encoder** that reads and a **decoder** that writes.
+
+In the next and final part, we'll connect everything we have built so far and complete the Transformer.
