@@ -259,6 +259,19 @@ Two things to notice here:
   />
 </div>
 
+The diagram above shows only 3 heads to keep it simple. Below are all 8 of them. The same thing happens inside every head: $\mathbf{Q}$ and $\mathbf{K}$ give us the weights, a $3 \times 3$ grid that says how much each word looks at every other word. The brighter the square, the more attention it gets. Then the weights are combined with $\mathbf{V}$ to get the output of that head.
+
+I made up the patterns in the grids, but they show the main idea: every head looks at the same sentence in its own way. At the end, the 8 outputs are put next to each other and mixed with $\mathbf{W}_O$, and we are back to $3 \times 512$.
+
+<div className="flex justify-center">
+  <Figure 
+    alt="Multi-head attention with all 8 heads, from input to output" 
+    src="/content/blogs/the-building-blocks-of-a-transformer/data/multi_head_attention_all_heads.png" 
+    width="700" 
+    height="730" 
+  />
+</div>
+
 ## What Is Used Nowadays?
 
 The number of heads has grown with the models. BERT-Base uses 12, and the largest GPT-3 uses 96. Many recent models also let several heads **share** the same keys and values, which saves a lot of memory when generating text. This is called **grouped-query attention**, and LLaMA 2 70B and LLaMA 3 use it. The main idea is still the same: several heads looking at the same sentence.

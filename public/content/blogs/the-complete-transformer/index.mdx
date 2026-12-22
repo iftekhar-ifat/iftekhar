@@ -32,7 +32,7 @@ The Transformer splits these two jobs into two parts. The **encoder** reads, and
 
 # The Encoder
 
-Good news: we have already built the encoder. It is exactly the stack from the previous post:
+We have already built the encoder. It is exactly the stack from the previous post:
 
 1. The words become embeddings, and we add the positional encoding.
 2. They go through 6 blocks. Each block has multi-head attention, Add & Norm, the feed-forward network, and Add & Norm again.
@@ -79,11 +79,11 @@ So there are two new things to understand: the **mask** and **cross-attention**.
 
 # The Cheating Problem
 
-You might ask: if the decoder writes one word at a time, why do we need a mask? It can't see the future words anyway, because they don't exist yet.
+You might ask, if the decoder writes one word at a time, why do we need a mask? It can't see the future words anyway, because they don't exist yet.
 
 When we use the model, that's true. But think about training.
 
-During training, we already know the correct translation. We could train the decoder the same way it writes: give it `<start>`, check its guess, then give it `<start> Goku`, check its guess, and so on. But that is one run of the decoder for every word, one after another. That is slow, and it is exactly the problem RNNs had, which we talked about in the attention post.
+During training, we already know the correct translation. We could train the decoder the same way it writes, give it `<start>`, check its guess, then give it `<start> Goku`, check its guess, and so on. But that is one run of the decoder for every word, one after another. That is slow, and it is exactly the problem RNNs had, which we talked about in the attention post.
 
 So we do something smarter. We give the decoder the **whole correct sentence at once**, `<start> Goku derrotó a Frieza`, and ask it to predict the next word at **every position in parallel**:
 
@@ -111,7 +111,7 @@ The fix is to make sure each word can only look at itself and the words **before
 | **a** | ✓ | ✓ | ✓ | ✓ | ✗ |
 | **Frieza** | ✓ | ✓ | ✓ | ✓ | ✓ |
 
-It's a triangle. Every row sees the past and nothing after it. This is called a **mask**, and attention with it is called **masked attention** (or causal attention).
+Every row sees the past and nothing after it. This is called a **mask**, and attention with it is called **masked attention** (or causal attention).
 
 But how do we actually block a word? Remember the order of steps in attention? We compute the scores, then softmax turns them into weights. We do the blocking **between** these two steps.
 
@@ -190,13 +190,23 @@ $$
 [0.10,\ 0.74,\ 0.16]
 $$
 
-So the decoder pays most of its attention to *defeated*. Now it takes the weighted sum of the values. To keep it small, say the values have only 2 numbers each: *Goku* is $[1, 0]$, *defeated* is $[0, 1]$, and *Frieza* is $[1, 1]$:
+So the decoder pays most of its attention to *defeated*. But these weights only tell us **where to look**. The decoder still has to collect the information, and that comes from the values.
+
+Real values have hundreds of numbers, and we can't easily say what each one means. To keep it simple, let's pretend each value has only 2 numbers. The first one says "I am a character" and the second one says "I am an action":
+
+| Word | Weight | Value [character, action] | Weight × Value |
+| --- | --- | --- | --- |
+| *Goku* | 0.10 | [1, 0] | [0.10, 0] |
+| *defeated* | 0.74 | [0, 1] | [0, 0.74] |
+| *Frieza* | 0.16 | [1, 0] | [0.16, 0] |
+
+Now we add up the last column:
 
 $$
-0.10 \cdot [1,\ 0] + 0.74 \cdot [0,\ 1] + 0.16 \cdot [1,\ 1] \approx [0.26,\ 0.90]
+[0.10 + 0 + 0.16,\ \ 0 + 0.74 + 0] = [0.26,\ 0.74]
 $$
 
-The result is mostly *defeated*, with a bit of the other two mixed in. This is what the decoder carries forward, and it is a big part of why the next word comes out as *derrotó*.
+The action part is much bigger than the character part. So the decoder now knows that the next word should be about the action, and the action in the English sentence is *defeated*. This is a big part of why the next word comes out as *derrotó*.
 
 There is no mask here. The English sentence is already complete, so the decoder is allowed to look at any part of it.
 
@@ -294,6 +304,10 @@ Now let's put everything together and follow "Goku defeated Frieza" all the way 
 </ol>
 
 And that is the complete Transformer. Every block in that diagram is something we have already built.
+
+But the diagram above still hides something behind the "× 6". So I also drew the whole Transformer without skipping anything, all 6 encoder blocks, all 6 decoder blocks, and the 8 heads inside every attention. Follow the violet line in the middle. It starts at the top of the encoder and goes into every decoder block, so each one gets to look back at the English sentence.
+
+![full-architecture-of-transformers](/content/blogs/the-complete-transformer/data/full-architecture-unrolled.svg)
 
 # Three Families
 
