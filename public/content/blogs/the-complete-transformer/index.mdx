@@ -1,0 +1,316 @@
+---
+title: "The Complete Transformer"
+description: "In the final part of this series, we connect everything into the complete Transformer. We follow one sentence from English to Spanish through the encoder and the decoder, and see how masked attention, cross-attention, and the last softmax turn vectors into words, with small examples worked out by hand."
+publishedAt: "2026-12-22"
+thumbnail: "/content/blogs/the-complete-transformer/data/thumbnail.png"
+isPublished: true
+featured: true
+type: "Transformers"
+---
+
+In the [previous post](https://iftekhar.eu/blogs/the-building-blocks-of-a-transformer), we built one transformer block piece by piece and stacked it 6 times. With every block, the words understood their sentence a little better.
+
+But understanding a sentence was never the final goal. The original Transformer was built for **translation**. It has to read a sentence in one language and then **write** it in another:
+
+> **English:** "Goku defeated Frieza."  
+> **Spanish:** "Goku derrotó a Frieza."
+
+Everything we have built so far only does the first half of that job. In this post, we'll build the second half, connect the two, and follow our sentence all the way from English to Spanish. By the end, we'll have the complete Transformer.
+
+# Reading and Writing
+
+Think about how a human translator works. First, they read the whole English sentence and make sure they understand it. Then they start writing the Spanish one, word by word. And while writing, they keep looking back at the English sentence to check what comes next.
+
+So there are two different jobs here:
+
+- **Reading:** the whole sentence is already there, and we only need to understand it.
+- **Writing:** the sentence doesn't exist yet. We create it one word at a time, and every new word depends on the words before it and on the original sentence.
+
+The Transformer splits these two jobs into two parts. The **encoder** reads, and the **decoder** writes.
+
+![The encoder reads the English sentence and the decoder writes the Spanish one](/content/blogs/the-complete-transformer/data/reading-and-writing.png)
+
+# The Encoder
+
+Good news: we have already built the encoder. It is exactly the stack from the previous post:
+
+1. The words become embeddings, and we add the positional encoding.
+2. They go through 6 blocks. Each block has multi-head attention, Add & Norm, the feed-forward network, and Add & Norm again.
+
+What comes out is **one vector for each word**. There are 3 words in "Goku defeated Frieza", so we get 3 vectors, each of size 512. But they are not the same vectors that went in. The vector for *defeated* now knows that Goku is the one who won and Frieza is the one who lost.
+
+In the encoder, every word can look at every other word, the ones before it and the ones after it. This makes sense, because the whole English sentence is already there. Nobody is going to change it.
+
+We'll hold on to these 3 vectors, because the decoder will need them soon.
+
+# Writing One Word at a Time
+
+Now the decoder. Its job is to produce "Goku derrotó a Frieza", but it can't produce the whole sentence at once. It writes one word, then uses that word to decide the next one.
+
+To get started, it needs something to begin with, so we give it a special token: `<start>`. Then it goes like this:
+
+1. Input `<start>` → it predicts **Goku**
+2. Input `<start> Goku` → it predicts **derrotó**
+3. Input `<start> Goku derrotó` → it predicts **a**
+4. Input `<start> Goku derrotó a` → it predicts **Frieza**
+5. Input `<start> Goku derrotó a Frieza` → it predicts `<end>`, and we stop
+
+Each time, the word it just wrote is added to its own input. This is also why chatbots show their answer appearing piece by piece. They are doing exactly this.
+
+![The decoder writes one word at a time and adds it to its own input](/content/blogs/the-complete-transformer/data/one-word-at-a-time.png)
+
+Notice that the decoder needs two things at every step:
+
+- **What it has written so far**, so the Spanish sentence makes sense on its own
+- **What the English sentence says**, so it is actually a translation
+
+That's why a decoder block looks a bit different from an encoder block. It has the same parts we already know, plus one new one:
+
+1. **Masked** multi-head attention, where the Spanish words look at each other
+2. Add & Norm
+3. **Cross-attention**, where the Spanish words look at the English ones
+4. Add & Norm
+5. Feed-forward network
+6. Add & Norm
+
+The decoder input also gets embeddings and positional encoding first, exactly like the encoder input. And just like the encoder, the original Transformer stacks 6 of these blocks.
+
+So there are two new things to understand: the **mask** and **cross-attention**. Let's go one by one.
+
+# The Cheating Problem
+
+You might ask: if the decoder writes one word at a time, why do we need a mask? It can't see the future words anyway, because they don't exist yet.
+
+When we use the model, that's true. But think about training.
+
+During training, we already know the correct translation. We could train the decoder the same way it writes: give it `<start>`, check its guess, then give it `<start> Goku`, check its guess, and so on. But that is one run of the decoder for every word, one after another. That is slow, and it is exactly the problem RNNs had, which we talked about in the attention post.
+
+So we do something smarter. We give the decoder the **whole correct sentence at once**, `<start> Goku derrotó a Frieza`, and ask it to predict the next word at **every position in parallel**:
+
+| Position | Sees | Should predict |
+|---|---|---|
+| 1 | `<start>` | Goku |
+| 2 | `<start>` Goku | derrotó |
+| 3 | `<start>` Goku derrotó | a |
+| 4 | `<start>` Goku derrotó a | Frieza |
+| 5 | `<start>` Goku derrotó a Frieza | `<end>` |
+
+One run, five predictions. But there is a problem. Attention lets every word look at every other word. So at position 2, when the decoder should be guessing *derrotó*, it can simply look one step ahead and see *derrotó* sitting right there.
+
+It is like a student who has the answer sheet on the desk during the exam. They will get every answer right, but they won't learn anything. The model would learn to copy instead of learning to translate, and when we use it for real, there is no answer sheet to copy from.
+
+## Hiding the Future
+
+The fix is to make sure each word can only look at itself and the words **before** it. For our sentence, this is what each word is allowed to see (✓ allowed, ✗ blocked):
+
+| | `<start>` | Goku | derrotó | a | Frieza |
+|---|---|---|---|---|---|
+| **`<start>`** | ✓ | ✗ | ✗ | ✗ | ✗ |
+| **Goku** | ✓ | ✓ | ✗ | ✗ | ✗ |
+| **derrotó** | ✓ | ✓ | ✓ | ✗ | ✗ |
+| **a** | ✓ | ✓ | ✓ | ✓ | ✗ |
+| **Frieza** | ✓ | ✓ | ✓ | ✓ | ✓ |
+
+It's a triangle. Every row sees the past and nothing after it. This is called a **mask**, and attention with it is called **masked attention** (or causal attention).
+
+But how do we actually block a word? Remember the order of steps in attention? We compute the scores, then softmax turns them into weights. We do the blocking **between** these two steps.
+
+Let's take the row for *Goku*. Say the scores are:
+
+$$
+[2.0,\ 1.0,\ 3.0,\ 0.5,\ 1.5]
+$$
+
+The last three words are in the future, so we replace their scores with $-\infty$:
+
+$$
+[2.0,\ 1.0,\ -\infty,\ -\infty,\ -\infty]
+$$
+
+Now we apply softmax. Since $e^{-\infty} = 0$, the blocked words disappear from the calculation:
+
+$$
+\left[\frac{e^{2}}{e^{2} + e^{1}},\ \frac{e^{1}}{e^{2} + e^{1}},\ 0,\ 0,\ 0\right] \approx [0.73,\ 0.27,\ 0,\ 0,\ 0]
+$$
+
+Look at the third score. It was the highest one, 3.0, so without the mask, *Goku* would have paid the most attention to *derrotó*. Now it gets exactly zero. And the weights that are left still add up to 1, so everything after this works exactly like normal attention.
+
+You might ask, why $-\infty$? Why not just set the weight to 0 after softmax? Because then the remaining weights wouldn't add up to 1 anymore. With $-\infty$, softmax does the cleanup for us.
+
+As a formula, we just add one matrix $\mathbf{M}$ to the scores:
+
+$$
+\text{MaskedAttention}(\mathbf{Q}, \mathbf{K}, \mathbf{V}) = \text{softmax}\left(\frac{\mathbf{Q}\mathbf{K}^\top}{\sqrt{d_k}} + \mathbf{M}\right)\mathbf{V}
+$$
+
+Here, $\mathbf{M}$ has $0$ where looking is allowed and $-\infty$ where it is blocked. It is the triangle from the table, written as numbers.
+
+![Masked scores and the attention weights after softmax](/content/blogs/the-complete-transformer/data/the-mask.png)
+
+The encoder doesn't need any of this. It is only reading, and there is nothing to cheat on.
+
+# Looking Back at the English Sentence
+
+With masked attention, the Spanish words can look at each other in a fair way. But so far, the decoder has never looked at the English sentence. It could write perfectly good Spanish that has nothing to do with Goku and Frieza.
+
+This is where the translator glances back at the original. In the Transformer, that glance is called **cross-attention**.
+
+In the attention post, I described cross-attention in one line: it connects two different sequences. Now we can see what that means. Remember the three roles from that post:
+
+- The **query** asks the question.
+- The **key** says what a word can offer.
+- The **value** is the information it actually gives.
+
+In self-attention, all three come from the same sentence. In cross-attention, they come from **two different sentences**:
+
+- The **queries** come from the **decoder**, from the Spanish words written so far.
+- The **keys and values** come from the **encoder**, from the 3 English vectors we held on to.
+
+$$
+\text{CrossAttention} = \text{softmax}\left(\frac{\mathbf{Q}_{\text{decoder}}\,\mathbf{K}_{\text{encoder}}^\top}{\sqrt{d_k}}\right)\mathbf{V}_{\text{encoder}}
+$$
+
+The calculation is exactly the same as before. Only the place where the vectors come from is different.
+
+![Cross-attention with queries from the decoder and keys and values from the encoder](/content/blogs/the-complete-transformer/data/cross-attention.png)
+
+## Calculating It by Hand
+
+Let's say the decoder has written `<start> Goku`, and it has to find the next word. The query from *Goku* goes to the English sentence and asks something like, "What happened next?"
+
+It compares this query with the keys of the three English words. Say the scores are:
+
+$$
+[1.0,\ 3.0,\ 1.5]
+$$
+
+for *Goku*, *defeated*, and *Frieza*. After softmax:
+
+$$
+[0.10,\ 0.74,\ 0.16]
+$$
+
+So the decoder pays most of its attention to *defeated*. Now it takes the weighted sum of the values. To keep it small, say the values have only 2 numbers each: *Goku* is $[1, 0]$, *defeated* is $[0, 1]$, and *Frieza* is $[1, 1]$:
+
+$$
+0.10 \cdot [1,\ 0] + 0.74 \cdot [0,\ 1] + 0.16 \cdot [1,\ 1] \approx [0.26,\ 0.90]
+$$
+
+The result is mostly *defeated*, with a bit of the other two mixed in. This is what the decoder carries forward, and it is a big part of why the next word comes out as *derrotó*.
+
+There is no mask here. The English sentence is already complete, so the decoder is allowed to look at any part of it.
+
+## When the Order Changes
+
+In "Goku defeated Frieza", the words line up nicely, the first Spanish word goes with the first English word, and so on. But languages don't always put words in the same order. For example:
+
+> **English:** "the green dragon"  
+> **Spanish:** "el dragón verde"
+
+In English, the color comes first. In Spanish, it comes after. So when the decoder writes *dragón*, it has to look at the **third** English word, and when it writes *verde*, it has to go back to the **second** one.
+
+This is no problem for cross-attention. Every Spanish word can look at every English word, so it doesn't matter where the right one is. Each word just finds the one it needs.
+
+We also don't need a perfect one-to-one match. Look at the *a* in "Goku derrotó a Frieza". There is no English word for it. In Spanish, it appears before a person who receives the action, so when the decoder writes it, it would probably look mostly at *Frieza*.
+
+![Cross-attention weights when the words line up and when the order changes](/content/blogs/the-complete-transformer/data/word-order.png)
+
+One last detail: the decoder has 6 blocks, and **every one of them** has its own cross-attention to the same final encoder output. So the decoder looks back at the English sentence 6 times, once in every block.
+
+# From a Vector to a Word
+
+After the last decoder block, every position has a vector of size 512. But we want a word, not a vector. So there is one last step.
+
+First, a **linear layer** gives every word in the vocabulary a score. The vocabulary is the list of every word the model knows. In the original Transformer, it had about 37,000 entries. Then **softmax** turns those scores into probabilities.
+
+Let's do a tiny version. Say our vocabulary has only 5 words: *Goku*, *derrotó*, *a*, *Frieza*, and `<end>`. The decoder has written `<start> Goku derrotó a`, and the vector at the last position, to keep it small, is $[1,\ 2]$.
+
+The linear layer has one column for every word in the vocabulary:
+
+$$
+\mathbf{W} = \begin{bmatrix} 0.5 & -1 & 0 & 1 & 0.2 \\ 0.2 & 0.5 & -0.5 & 1.5 & 0 \end{bmatrix}
+$$
+
+1. **Scores:** $[1,\ 2]\,\mathbf{W} = [0.9,\ 0,\ -1,\ 4,\ 0.2]$
+2. **Softmax:** about $[0.04,\ 0.02,\ 0.01,\ 0.92,\ 0.02]$
+
+*Frieza* gets 92%, so the next word is *Frieza*.
+
+![From the decoder output to scores and probabilities](/content/blogs/the-complete-transformer/data/vector-to-word.png)
+
+You might ask, do we always pick the word with the highest probability? Not always.
+
+- **Always taking the top word** is the simplest option, but it can lead to boring or repetitive text.
+- **Sampling** picks a word randomly, using the probabilities. *Frieza* still gets picked most of the time, but now and then another word gets a chance. This is why a chatbot can give you a different answer every time you ask the same question.
+- **Beam search** keeps a few possible sentences going at the same time and picks the best one at the end. The original Transformer used this for translation, with 4 sentences at a time.
+
+One small note: real models don't actually work with whole words. They split text into smaller pieces called **tokens**, so a word like *derrotó* could become two or three tokens. To keep things simple, I've been treating every word as one token in this series.
+
+# How Does It Learn?
+
+We now have every part. But at the start, all the weights are random, so the first translations are nonsense. How does the model get better?
+
+Go back to the parallel training we talked about. At every position, the decoder gives a probability for every word in the vocabulary, and we know which word is correct. So we look at the probability it gave to the **correct** word:
+
+- If it gave *Frieza* 0.92, that's good, and the loss is small: $-\log(0.92) \approx 0.08$
+- If it gave *Frieza* only 0.04, that's bad, and the loss is large: $-\log(0.04) \approx 3.2$
+
+This is called **cross-entropy loss**. We calculate it at every position, average it, and backpropagation adjusts every weight in the model a little, so the correct word gets a higher probability next time.
+
+There is one more trick here. During training, the decoder always gets the **correct** previous words as input, even when its own guess was wrong. If it guessed *venció* instead of *derrotó* at position 2, position 3 still sees *derrotó*. Otherwise, one early mistake would mess up everything after it. This is called **teacher forcing**.
+
+And here is the nice part, the loss is only calculated on the Spanish side, but the gradient still flows back through cross-attention into the encoder. So the encoder learns to read English in whatever way makes the Spanish easiest to write. Nobody tells it what a good "understanding" looks like. It figures that out on its own.
+
+To give you an idea of the scale, the original Transformer was trained on about 4.5 million English-German sentence pairs. The smaller version took about 12 hours on 8 GPUs.
+
+# One Sentence, Start to Finish
+
+Now let's put everything together and follow "Goku defeated Frieza" all the way through.
+
+<div className="flex justify-center">
+  <Figure 
+    alt="The complete Transformer architecture" 
+    src="/content/blogs/the-complete-transformer/data/full-architecture.png" 
+    width="700" 
+    height="705" 
+  />
+</div>
+
+**Reading:**
+
+1. **Embeddings and positional encoding:** "Goku defeated Frieza" becomes 3 vectors, and each one gets its position. ([Part 2](https://iftekhar.eu/blogs/the-building-blocks-of-a-transformer))
+2. **The encoder blocks:** the words look at each other with multi-head attention, keep their information with Add & Norm, and think with the feed-forward network. 6 times. ([Attention](https://iftekhar.eu/blogs/attention-mechanism-as-i-understand-it), [Part 2](https://iftekhar.eu/blogs/the-building-blocks-of-a-transformer))
+3. **The result:** 3 vectors that understand the English sentence. The encoder only runs this once.
+
+**Writing**, repeated for every new word:
+
+<ol start="4" className="mt-6 lg:mt-5 mb-2 lg:mb-2.5 list-decimal list-outside pl-8">
+  <li className="mb-1 pl-1">**Embeddings and positional encoding** for the Spanish words written so far, starting with `<start>`.</li>
+  <li className="mb-1 pl-1">**Masked attention:** the Spanish words look at each other, but only backwards.</li>
+  <li className="mb-1 pl-1">**Cross-attention:** the Spanish words look at the 3 English vectors.</li>
+  <li className="mb-1 pl-1">**Feed-forward network**, with Add & Norm after every step. 6 times.</li>
+  <li className="mb-1 pl-1">**Linear layer and softmax:** the last position picks the next word.</li>
+  <li className="mb-1 pl-1">**Add the word to the input**, and go back to step 4. When the model picks `<end>`, the translation is done: **"Goku derrotó a Frieza."**</li>
+</ol>
+
+And that is the complete Transformer. Every block in that diagram is something we have already built.
+
+# Three Families
+
+After the original Transformer came out in 2017, people noticed that not every task needs both halves. This gave us three families of models:
+
+- **Encoder only**, like **BERT**. Only the reading half. Every word sees every other word, which makes it very good at understanding tasks, like classifying a text, search, or finding the answer to a question inside a document.
+- **Decoder only**, like **GPT**. Only the writing half, with masked attention. There is no encoder, so there is no cross-attention either. It just keeps predicting the next word.
+- **Encoder-decoder**, like the original Transformer and **T5**. Both halves, connected with cross-attention. Good for turning one text into another, like translation or summarization.
+
+![Encoder-only, decoder-only and encoder-decoder models](/content/blogs/the-complete-transformer/data/three-families.png)
+
+Most of today's large language models, like GPT and LLaMA, are in the second family, and so are the chatbots built on them. So when you ask one of them a question, it is doing exactly what our decoder did with "Goku derrotó a Frieza": it looks at everything written so far, picks the next token, adds it, and repeats. Your question is just the beginning of the text, and the answer is the rest of it.
+
+# Wrapping Up
+
+When I started this series, I only wanted to explain attention. But to explain a whole Transformer, it took three posts:
+
+1. **[Attention](https://iftekhar.eu/blogs/attention-mechanism-as-i-understand-it):** how a word looks at the other words and decides which ones matter.
+2. **[The building blocks](https://iftekhar.eu/blogs/the-building-blocks-of-a-transformer):** positional encoding, multi-head attention, Add & Norm, and the feed-forward network, stacked into one block.
+3. **This post:** the encoder that reads, the decoder that writes, the mask that stops it from cheating, and cross-attention that connects the two.
